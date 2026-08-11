@@ -3,7 +3,7 @@ title: AI agents knowledge base — how Claude / Copilot / Codex use this docs v
 type: guide
 status: current
 tags: [ai, claude, copilot, codex, prompts, obsidian, knowledge-base]
-updated: 2026-07-25
+updated: 2026-08-02
 related:
   - "[[_index]]"
   - "[[../AGENTS.md]]"
@@ -33,6 +33,15 @@ related:
 4. **Любой контрактный документ — это барьер для регрессии**. Если код противоречит документу, либо документ устарел (PR в обе стороны), либо код некорректен.
 5. **Не выдумывать имена эндпоинтов / ключей настроек**: всегда сверять с фактом (`grep` в `admin_service/app/api/routers/`).
 6. **Перед финальным ответом проходить [[33-task-completion-gate]]**: локальные тесты не заменяют deploy и проверку фактического результата в живой системе. Без всех применимых доказательств статус только `BLOCKED`, а не «готово».
+7. **Перед широким чтением собирать минимальный continuation pack**: MOC,
+   `changelog/codex-project-memory`, последний релевантный audit (сейчас
+   [[37-autonomous-order-system-audit-2026-08-02]]) и только затем точечные
+   source/runtime-файлы. Исторический backlog нельзя выдавать за текущий live
+   state, а sanitized snapshot — за production query.
+8. **Ручное исправление считать обучающим сигналом только при наличии факта**:
+   явный выбор существующего SKU может расширить безопасный alias/memory, но не
+   позволяет агенту изобрести SKU, подделать `parser_operator_examples` или
+   открыть ML auto-gate без leakage-safe evaluation artifact.
 
 ## Что AI-агенту делать **нельзя**
 

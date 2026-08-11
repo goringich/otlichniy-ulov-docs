@@ -3,7 +3,7 @@ title: Production order reconciliation — ingress, exactly-once and backfill
 type: runbook
 status: current
 tags: [orders, ingress, reconciliation, backfill, production, observability]
-updated: 2026-08-02
+updated: 2026-08-03
 related:
   - "[[23-provider-bridge-runbook]]"
   - "[[28-stability-playbook]]"
@@ -48,6 +48,26 @@ related:
 `WORKER_PROCESSING_STALE_SECONDS`, автоматически возвращается в `retry`.
 
 Ни `retry`, ни `failed`, ни diagnostic нельзя удалять для улучшения статистики.
+
+## Persistent watchdog and MAX history sync
+
+Production Compose keeps two independent, restartable services running:
+
+- `reconciliation_watchdog` publishes `runtime-reports/reconciliation/watchdog-health.json` on a bounded interval. It observes every provider/chat, queue and canonical identity; it never performs a nearest-prior catalog guess. A current-window recovery is admissible only with exactly one matching lifecycle window and an existing bounded transient queue item. `no_catalog_lifecycle_window`, duplicate delivery, non-order/admin/service and edit/cancel/reorder chains stay terminal and never become a retry storm.
+- `max_history_sync` polls only chats returned by MAX `/chats`, uses a per-chat persisted cursor plus overlap for edits, and commits that cursor atomically with ingress inserts. One inaccessible chat is reported but never blocks the other chats. A chat without a catalog retains ingress/diagnostic evidence and does not create an order.
+
+Both services emit sanitized JSON only: provider, hashed chat identity, chat title, timestamps, catalog/window IDs and counters. They contain no customer text, names, phones, raw payloads, credentials or provider URLs. The MAX path uses the Hiddify egress environment; no ngrok, Funnel or webhook is required.
+
+`terminal_aggregate` in the watchdog report groups historical terminal evidence by provider/chat/reason/date range and lists only adjacent lifecycle periods, an operator-owned source candidate and action class. It is an operator evidence artifact, never an automatic catalog/SKU creator.
+
+## Поля отчёта
+
+Summary reconciliation явно различает общее число строк raw ingress от
+`unique_provider_chat_message_keys` (уникальная provider/chat/message identity),
+`duplicate_raw_message_keys`/`duplicate_raw_deliveries`,
+`existing_order_source_keys` и действительно отсутствующих сообщений. Поэтому
+повторная доставка одного provider event не маскируется ни как новый заказ, ни
+как новая backfill-кандидатура.
 
 ## Read-only production report
 

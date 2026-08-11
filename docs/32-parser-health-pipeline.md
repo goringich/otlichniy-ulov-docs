@@ -178,6 +178,15 @@ catalog version. Каждое решение пишет audit, resolution event 
 approved `bad_qty` exception и confirmed non-order; последний никогда не
 архивирует сообщение с quantity автоматически.
 
+Обычный ручной редактор заказа использует тот же принцип, но не подделывает
+diagnostic evidence: явная привязка строки к SKU обновляет только безопасный
+alias текущего `catalog_item` и `catalog_item_memory`. Она не создаёт
+`parser_operator_examples`, если для строки не существовало реального
+`ParserLineDecision`. Выбор SKU из другого каталога запрещён. После ремонта
+header заказа пересчитывается из полноты metadata и фактических line statuses:
+чистый `partial/needs_admin/rejected` становится `active`, а незаполненный qty
+остаётся `bad_qty`.
+
 ## Final preflight
 
 Strict/distribution/pivot и final `/exports/build` блокируются,

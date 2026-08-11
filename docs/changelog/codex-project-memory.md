@@ -315,3 +315,56 @@
   identity, не архивирует существующие orders и применяет только receipt того
   же dry-run scope.
 - Полный контракт: [[36-production-order-reconciliation]].
+
+## Единый autonomous-order hardening 2026-08-02
+
+- Автосбор больше не молчит при пустом/неверном адресате: ровно один
+  Telegram-linked owner выбирается автоматически, неоднозначность и отсутствие
+  рабочих чатов пишутся в `collection_automation_state` и показываются в UI.
+  Catch-up отправляет только последнее пропущенное напоминание; daily report
+  исключает архив и считает line-level `unknown_item/bad_qty/stopped`.
+- Ручной editor проверяет catalog scope выбранного SKU, сохраняет raw title,
+  корректно переводит line в `ok/bad_qty/unknown_item` и пересчитывает старый
+  `partial/needs_admin/rejected`. Явный безопасный SKU repair добавляет
+  unambiguous alias в item и `catalog_item_memory`; fake diagnostic/example не
+  создаётся.
+- Явное редактирование aliases заменяет stale memory, поэтому удалённый
+  опасный alias не возвращается при следующем импорте.
+- Schedule/price fragment `утро ( :30–12:30) — 260$` закреплён как non-order
+  hard negative. Gold v2 теперь содержит `25` cases; текущие offline metrics
+  чистые, но safety minimum остаётся `50`, поэтому auto-match не открывать.
+- Legacy `OrderRecognizer.local` не является вторым matcher: он явно
+  abstain-ится. Local embeddings/reranker живут только в
+  `ai/parser_fallback.py` под evaluation gate.
+- Dashboard использует server totals, Analytics не показывает demo fallback,
+  Settings грузит четыре независимых источника параллельно, Orders search
+  debounce-ится. Delivery не делает двойной initial queue fetch, Users basic и
+  full details грузятся параллельно после role resolution. Generated
+  UI/messenger/export copy — plain text; customer `raw_text` не санитизируется.
+- После синхронизации старых worker tests, durable delivery checkpoint и общей
+  plain-copy границы для bridge/edit/photo (с совместимостью plain/legacy
+  reply-кнопок и legacy/direct Telegram clients) полный backend suite зелёный:
+  `871 passed`. Admin unit/export
+  scopes зелёные, но local Python `3.14.5`
+  по-прежнему блокирует FastAPI TestClient preflight; frontend install/build
+  блокирует недоступный npm DNS. Docker/API/live production evidence в этом
+  проходе отсутствуют, поэтому terminal state — `BLOCKED`.
+- Полный evidence log: [[37-autonomous-order-system-audit-2026-08-02]].
+- Детерминированный AI/RAG index пересобран после изменений: `394` sources,
+  `1919` chunks; новый audit и актуальные source-файлы доступны continuation
+  layer без широкого повторного чтения.
+
+
+## Repair contract 2026-08-04: дубли строк и текущая очередь ошибок
+
+- Исторические exact-duplicate `order_lines` ремонтируются только явным
+  `targeted_reparse(..., repair_exact_duplicates=True)` после обязательного
+  dry-run. Обычный reparse по-прежнему блокирует любое уменьшение строк.
+- Exact duplicate означает совпадение source fingerprint, SKU, status,
+  normalized quantity и unit. Повтор, реально присутствующий в `raw_text`,
+  сохраняется, потому что повторно появляется в predicted parser state.
+- `errors_only` определяется текущим header status
+  `needs_admin/partial/rejected` или текущей проблемной строкой. Старый
+  `error_text` у здорового active/canceled заказа не является ошибкой.
+- `closed_at` — точный exclusive intake cutoff; прибавлять к нему календарный
+  день в списке заказов или отчёте запрещено.

@@ -12,9 +12,36 @@
 
 ## Сервисы
 
-### API (webhook)
+### API и Telegram polling ingress
 
-API принимает Telegram updates и кладёт их в БД в очередь.
+API принимает локально доставленные Telegram updates и кладёт их в БД в
+очередь. В production Telegram получает отдельный `telegram_poller`: перед
+long polling он вызывает `deleteWebhook(drop_pending_updates=false)`, проверяет
+пустой URL webhook и пересылает update в `api:8000/telegram/webhook` только
+после локального подтверждения. Offset двигается только после этого ответа.
+
+`api`, `worker` и `telegram_poller` используют host network только для
+loopback Hiddify relay (`127.0.0.1:12334`), потому что host Docker bridge не
+маршрутизирует relay listener в контейнерный namespace. API остаётся
+`127.0.0.1:8000`; DB/admin-service вызовы также идут только через loopback.
+Внутренние адреса перечислены в `NO_PROXY`. Admin service/web и MySQL остаются
+в обычной изолированной compose network.
+
+Worker concurrency ограничена восемью потоками (`WORKER_MAX_THREADS=8`): это
+остаётся в пределах MySQL SQLAlchemy pool и предотвращает burst из десятков
+одновременных сессий после backlog delivery.
+`ngrok` находится только в профиле `legacy-ngrok`, не имеет restart policy и
+не является частью штатного deployment. Telegram polling не требует Tailscale
+Funnel.
+
+MAX в текущем API имеет только поддерживаемый webhook ingress (`long_polling`
+равен `false` в `/capabilities`). Без явного `MAX_WEBHOOK_URL` API оставляет
+machine-readable blocker в `/capabilities`, не пытаясь поднять tunnel и не
+мешая Telegram deployment.
+
+Штатный compose принудительно оставляет `MAX_WEBHOOK_URL` пустым: это сохраняет
+MAX outbound, но не позволяет устаревшему tunnel/ngrok значению из окружения
+выдать себя за работающий ingress.
 
 Ожидаемая команда запуска (из корня репо):
 
@@ -117,6 +144,9 @@ docker compose --env-file ../.env down
 ## Проверка работоспособности
 
 - healthcheck API: `GET /health`
+- healthcheck poller: `docker compose --env-file ../.env ps telegram_poller`
+  показывает `healthy`; state file не содержит token и хранит только состояние,
+  момент последнего polling и счётчик доставок.
 - посмотреть последние логи: `.api.log` и `.worker.log`
 
 Рекомендуемая минимальная проверка:

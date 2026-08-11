@@ -3,7 +3,7 @@ title: Otlichniy Ulov — Map of Content
 type: moc
 status: current
 tags: [moc, hub, project/otlichniy-ulov]
-updated: 2026-07-25
+updated: 2026-08-07
 ---
 
 # Otlichniy Ulov — карта документации
@@ -12,7 +12,7 @@ updated: 2026-07-25
 > Эти документы живут в репозитории `otlichniy-ulov/docs/` и одновременно отображаются в Obsidian под `/Отличный улов/docs/` через [[obsidian-repo-mounts]] (bind-mounts, не копии и не симлинки). Любая правка в одном месте — это правка в другом.
 
 > [!important] Правила работы с базой знаний
-> 1. Перед началом работы с парсером, каталогом, заказами или экспортом — открой [[28-stability-playbook]] и [[changelog/codex-project-memory]].
+> 1. Перед началом работы с парсером, каталогом, заказами или экспортом — открой [[28-stability-playbook]], [[38-production-hardening-contract]] и [[changelog/codex-project-memory]].
 > 2. Не строй догадки о бизнес-логике из шаблона Excel или из текста сообщения клиента — открывай [[26-export-contract]] и каталог.
 > 3. Любая правка контракта (рейт-лимит, шаблон экспорта, формат API) обязана сопровождаться обновлением соответствующего документа в этой папке.
 
@@ -22,7 +22,7 @@ updated: 2026-07-25
 - [[01-requirements]] — обязательные инварианты.
 - [[02-glossary]] — словарь терминов (catalog, order, line, distribution, pickup, raw_text, …).
 - [[25-project-handbook]] — справочник по компонентам.
-- [[30-user-flows]] — пользовательские потоки по ролям *(новое)*.
+- [[30-user-flows]] — пользовательские потоки по ролям.
 
 ## 🏗 Архитектура и данные
 
@@ -30,19 +30,23 @@ updated: 2026-07-25
 - [[04-data-model]] — таблицы `chats / catalogs / catalog_items / orders / order_lines / order_deliveries / bot_settings`.
 - [[19-bot-architecture]] — структура Telegram-бота.
 - [[06-telegram-integration]] — webhook, worker, ответный канал.
+- [[38-production-hardening-contract]] — authoritative P0-инварианты orders/lifecycle/memory/AI и release boundary.
 
 ## 📦 Каталог и парсер (source of truth)
 
 - [[05-parsing-rules]] — что распознаём, что нет, лимиты количества.
-- [[26-catalog-source-of-truth]] — почему каталог нельзя «доучивать» из заказов *(новое)*.
+- [[26-catalog-source-of-truth]] — почему каталог нельзя «доучивать» из заказов.
 - [[32-parser-health-pipeline]] — typed parser, diagnostics, shadow AI, repair queue, reparse и final preflight.
+- [[38-production-hardening-contract]] — Memory v2, catalog-scoped AI rollout, terminal lifecycle и historical preservation.
 - [[changelog/codex-project-memory]] — короткая «живая» память по парсеру и каталогу.
 
 ## 📝 Заказы
 
-- [[28-stability-playbook]] — правила стабильности заказов *(новое)*.
+- [[28-stability-playbook]] — правила стабильности заказов.
 - [[34-collection-automation]] — расписание сборов, напоминания, будущий каталог и ежедневный отчёт.
 - [[36-production-order-reconciliation]] — provider-to-export completeness, exactly-once, retry и безопасный backfill.
+- [[37-autonomous-order-system-audit-2026-08-02]] — единый аудит автосбора, памяти, ручного ремонта, ML, производительности и доказательных блокеров.
+- [[38-production-hardening-contract]] — no-hard-delete, checksum-bound cleanup, `/orders` cursor/SLO contract.
 - [[32-parser-health-pipeline]] — health monitoring и zero-unresolved lifecycle.
 - [[08-admin-flows]] — операционные сценарии (открытие/закрытие раздачи, ручной импорт каталога).
 - [[12-admin-panel]] — карта `admin-web`, разделы и роли.
@@ -50,21 +54,22 @@ updated: 2026-07-25
 ## 📤 Excel-экспорт
 
 - [[07-excel-export]] — обзор всех режимов и реализаций экспорта.
-- [[26-export-contract]] — **строгий контракт** strict/distribution экспорта *(новое)*.
+- [[26-export-contract]] — **строгий контракт** strict/distribution экспорта.
 - [[changelog/known-issues]] — открытые проблемы экспорта.
 
 ## 🔐 Безопасность
 
 - [[11-security]] — базовые требования по секретам и окружению.
 - [[24-admin-auth-and-integration-security-runbook]] — auth/CSRF/cookie runbook.
-- [[27-security-runbook]] — собранный чек-лист для PR в auth/middleware/export *(новое)*.
-- [[31-rate-limit-buckets]] — карта рейт-лимитов middleware *(новое)*.
+- [[27-security-runbook]] — собранный чек-лист для PR в auth/middleware/export.
+- [[31-rate-limit-buckets]] — карта рейт-лимитов middleware.
 
 ## 🛠 Эксплуатация
 
 - [[10-ops-runbook]] — запуск, обновления, проверки.
 - [[11-restart]] — короткий рестарт-чеклист.
 - [[23-provider-bridge-runbook]] — мост к провайдерам.
+- [[38-production-hardening-contract#release-gates]] — exact-SHA repository gates и production boundary.
 
 ## 🌐 Интеграции и API
 
@@ -75,8 +80,9 @@ updated: 2026-07-25
 
 ## 🤖 AI агенты и эта база знаний
 
-- [[29-ai-knowledge-base]] — как Claude / Copilot должны читать эту папку *(новое)*.
+- [[29-ai-knowledge-base]] — как Claude / Copilot должны читать эту папку.
 - [[33-task-completion-gate]] — доказуемое завершение задачи: проверки, live-результат и честный `BLOCKED`.
+- [[38-production-hardening-contract]] — инварианты, которые агент не имеет права ослаблять рефакторингом.
 - `../AGENTS.md` — глобальный prompt-runbook для Codex/Claude.
 - `../.github/copilot-instructions.md` — инструкции для GitHub Copilot.
 - `../CLAUDE.md` — точка входа Claude Code в репозиторий.
@@ -86,6 +92,7 @@ updated: 2026-07-25
 - [[09-testing-strategy]] — какие тесты обязательны для каждой подсистемы.
 - [[28-stability-playbook#тестовый-минимум]] — pre-merge чек-лист.
 - [[33-task-completion-gate]] — terminal gate перед заявлением «готово».
+- [[38-production-hardening-contract#release-gates]] — Gitleaks, migration rollback, holdout, Docker, SLO/EXPLAIN и exact-SHA evidence.
 
 ## 📜 История и решения
 
