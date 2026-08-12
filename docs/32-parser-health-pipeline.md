@@ -234,7 +234,12 @@ commit неизвестен или migrations не на head, top-level health �
 `blocked`, даже когда operational parser debt равен нулю.
 
 Timer templates: `infra/systemd/otlichniy-parser-health.{service,timer}`.
-PII guard выполняется до записи файлов и DB snapshot.
+PII guard выполняется до записи файлов и DB snapshot. Полный
+`decision_event_index` остаётся только в файловом `current.json`, где он нужен
+для стабильного delta-сравнения между запусками. DB snapshot хранит тот же
+санитизированный health summary и `decision_event_count`, но не сам
+высококардинальный индекс: это удерживает hourly liveness-запись в границах
+MySQL `TEXT` и не раздувает таблицу историей всех line identity.
 
 Для каждого top unresolved cluster sanitized JSON/Markdown содержит до трёх
 кандидатов: `rank`, `sku`, `score`, `strategy`, `conflict_flags` и

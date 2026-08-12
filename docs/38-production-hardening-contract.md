@@ -2,7 +2,7 @@
 title: Production hardening contract — orders, lifecycle, memory, AI
 status: current
 tags: [production, orders, lifecycle, parser, memory, ai, safety]
-updated: 2026-08-07
+updated: 2026-08-11
 ---
 
 # Production hardening contract
@@ -82,6 +82,13 @@ Authoritative states:
 Protected orders всё равно входят в отчёт, но получают `mutation_eligible=false`.
 
 ## Release gates
+
+Обычный PR validation разделён на два слоя, чтобы полный release gate не использовался как debugger:
+
+1. `trusted-fast-pr-gate.yml` автоматически запускается из trusted base workflow definition и после проверки same-repository PR + exact current head выполняет только затронутые subsystem checks. Для draft PR это terminal fast-validation step текущей итерации.
+2. Когда PR переведён в ready-for-review, fast-green ещё раз проверяет live head SHA и автоматически dispatch'ит `trusted-self-hosted-pr-gate.yml` на тот же exact SHA. Ручной `gh workflow run ... -f pr_number=... -f expected_head_sha=...` остаётся только recovery/bootstrap механизмом, а не нормальным рабочим циклом.
+
+Новый commit на PR отменяет смысл старого validation evidence: concurrency прекращает старый fast run, а terminal full gate разрешён только после повторной exact-head проверки. Fork/cross-repository head не допускается в trusted self-hosted execution.
 
 Repository release evidence обязано включать:
 
