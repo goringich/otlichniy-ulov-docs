@@ -1,0 +1,243 @@
+{
+  "schema_version": "2026-08-18.system-map.v1",
+  "project": "goringich/otlichniy-ulov",
+  "purpose": "Stable machine-readable routing map for AI diagnosis. This file describes where a symptom can originate; it does not replace current production state or business contracts.",
+  "authority": "routing_only",
+  "north_star_path": [
+    "provider_ingress",
+    "raw_ingress_identity",
+    "catalog_resolution",
+    "parser_recognition",
+    "persistence",
+    "reconciliation",
+    "report_selection",
+    "delivery_export"
+  ],
+  "components": [
+    {
+      "id": "provider_ingress",
+      "responsibility": "Receive Telegram/MAX events from configured working chats without losing provider identity or event time.",
+      "source_prefixes": [
+        "backend/app/",
+        "backend/scripts/"
+      ],
+      "contracts": [
+        "docs/34-collection-automation.md",
+        "docs/38-production-hardening-contract.md"
+      ],
+      "failure_signals": [
+        "source message absent",
+        "provider transport unhealthy",
+        "event timestamp missing or wrong"
+      ],
+      "downstream": [
+        "raw_ingress_identity"
+      ]
+    },
+    {
+      "id": "raw_ingress_identity",
+      "responsibility": "Persist immutable raw evidence and enforce provider/exactly-once identity before canonical order accounting.",
+      "source_prefixes": [
+        "backend/app/"
+      ],
+      "contracts": [
+        "docs/36-production-order-reconciliation.md",
+        "docs/38-production-hardening-contract.md"
+      ],
+      "failure_signals": [
+        "duplicate canonical order",
+        "same provider event counted twice",
+        "raw source mutation",
+        "source event never reaches accounting"
+      ],
+      "upstream": [
+        "provider_ingress"
+      ],
+      "downstream": [
+        "catalog_resolution"
+      ]
+    },
+    {
+      "id": "catalog_resolution",
+      "responsibility": "Select the authoritative catalog snapshot that is valid for the source event and expose only catalog-owned product truth.",
+      "source_prefixes": [
+        "backend/app/",
+        "admin_service/app/"
+      ],
+      "contracts": [
+        "docs/26-catalog-source-of-truth.md",
+        "docs/28-stability-playbook.md"
+      ],
+      "failure_signals": [
+        "wrong catalog assigned",
+        "out-of-window historical record mixed into current scope",
+        "catalog item genuinely absent",
+        "catalog ingestion lost an item"
+      ],
+      "upstream": [
+        "raw_ingress_identity"
+      ],
+      "downstream": [
+        "parser_recognition"
+      ]
+    },
+    {
+      "id": "parser_recognition",
+      "responsibility": "Parse order-like text into typed lines, match only against the selected authoritative catalog, preserve uncertainty, and keep quantity/unit semantics fail-closed.",
+      "source_prefixes": [
+        "backend/app/",
+        "backend/tests/"
+      ],
+      "contracts": [
+        "docs/05-parsing-rules.md",
+        "docs/26-catalog-source-of-truth.md",
+        "docs/32-parser-health-pipeline.md",
+        "docs/38-production-hardening-contract.md"
+      ],
+      "failure_signals": [
+        "unknown_item",
+        "unit_conflict",
+        "catalog_conflict",
+        "wrong SKU",
+        "wrong product class/form",
+        "wrong quantity or unit"
+      ],
+      "upstream": [
+        "catalog_resolution"
+      ],
+      "downstream": [
+        "persistence"
+      ]
+    },
+    {
+      "id": "persistence",
+      "responsibility": "Store canonical orders/order_lines while preserving raw evidence, selected catalog identity and explicit problem statuses.",
+      "source_prefixes": [
+        "backend/app/",
+        "admin_service/app/"
+      ],
+      "contracts": [
+        "docs/36-production-order-reconciliation.md"
+      ],
+      "failure_signals": [
+        "recognized line not stored",
+        "problem status silently normalized",
+        "catalog identity lost between evaluation and row persistence"
+      ],
+      "upstream": [
+        "parser_recognition"
+      ],
+      "downstream": [
+        "reconciliation"
+      ]
+    },
+    {
+      "id": "reconciliation",
+      "responsibility": "Prove source messages, canonical orders/non-orders and terminal reasons converge exactly once.",
+      "source_prefixes": [
+        "backend/app/",
+        "backend/scripts/",
+        "backend/tests/"
+      ],
+      "contracts": [
+        "docs/36-production-order-reconciliation.md"
+      ],
+      "failure_signals": [
+        "source/order count drift",
+        "unaccounted source event",
+        "duplicate accounting",
+        "retry creates a second business result"
+      ],
+      "upstream": [
+        "persistence"
+      ],
+      "downstream": [
+        "report_selection"
+      ]
+    },
+    {
+      "id": "report_selection",
+      "responsibility": "Choose the correct non-empty working collection and project only orders within that catalog's temporal window.",
+      "source_prefixes": [
+        "backend/app/",
+        "admin_service/app/"
+      ],
+      "contracts": [
+        "docs/34-collection-automation.md",
+        "docs/36-production-order-reconciliation.md"
+      ],
+      "failure_signals": [
+        "false zero report",
+        "historical orders leak into current report",
+        "new empty calendar collection hides real collection"
+      ],
+      "upstream": [
+        "reconciliation"
+      ],
+      "downstream": [
+        "delivery_export"
+      ]
+    },
+    {
+      "id": "delivery_export",
+      "responsibility": "Deliver the owner-visible Telegram report and/or Excel projection without changing catalog/order semantics.",
+      "source_prefixes": [
+        "backend/app/",
+        "admin_service/app/",
+        "admin-web/src/"
+      ],
+      "contracts": [
+        "docs/07-excel-export.md",
+        "docs/26-export-contract.md",
+        "docs/34-collection-automation.md"
+      ],
+      "failure_signals": [
+        "Telegram send failed",
+        "report truncated",
+        "export missing rows",
+        "presentation layer changes quantity semantics"
+      ],
+      "upstream": [
+        "report_selection"
+      ]
+    }
+  ],
+  "symptom_router": {
+    "missing_order_entirely": [
+      "provider_ingress",
+      "raw_ingress_identity",
+      "catalog_resolution",
+      "persistence",
+      "reconciliation"
+    ],
+    "duplicate_order": [
+      "raw_ingress_identity",
+      "persistence",
+      "reconciliation"
+    ],
+    "wrong_or_unknown_product": [
+      "catalog_resolution",
+      "parser_recognition",
+      "persistence"
+    ],
+    "wrong_quantity_or_unit": [
+      "parser_recognition",
+      "persistence",
+      "delivery_export"
+    ],
+    "zero_or_incomplete_report": [
+      "reconciliation",
+      "report_selection",
+      "delivery_export"
+    ],
+    "historical_contamination": [
+      "catalog_resolution",
+      "report_selection"
+    ]
+  },
+  "diagnostic_rule": "Start at the earliest layer that can explain the observed evidence. Do not label a parser bug until ingress identity, catalog scope and persistence evidence rule out earlier layers.",
+  "privacy": {
+    "contains_customer_data": false,
+    "contains_secrets": false
+  }
+}

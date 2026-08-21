@@ -3,7 +3,7 @@ title: Task completion gate — proof before “done”
 type: runbook
 status: current
 tags: [quality, verification, operations, ai-agents, delivery]
-updated: 2026-07-25
+updated: 2026-08-18
 related:
   - "[[09-testing-strategy]]"
   - "[[28-stability-playbook]]"
@@ -103,3 +103,53 @@ Remaining / blocker:
 `CLAUDE.md`, Copilot instructions или runner-а проверок. Скрипт проверяет, что
 все agent entry points по-прежнему ссылаются на этот gate; он не заменяет
 фактические тесты, deploy или live verification.
+
+## 7. Anti-stall / continuation protocol
+
+Ошибка промежуточного шага не является разрешением остановить исходную задачу.
+После каждого failure агент обязан сразу определить один из трёх классов и
+продолжить работу по соответствующему пути:
+
+1. **Product defect** — исправить root cause в обычном source/test diff и снова
+   пройти применимые gates. Не заменять продуктовый фикс self-modifying CI,
+   который только обещает когда-нибудь создать настоящий diff.
+2. **Verification/CI infrastructure** — зафиксировать конкретное доказательство
+   инфраструктурного сбоя, сохранить safety boundary и использовать следующий
+   доступный trusted verification path. Не переписывать продукт ради красного
+   job, который не дошёл до тестируемого кода.
+3. **User-only external action** — сначала выполнить все независимые действия,
+   которые доступны агенту. Затем дать пользователю одну минимальную,
+   copy-paste-ready команду или один точный ввод. Не выдавать общий список
+   действий вместо установленного блокера.
+
+Пока исходная acceptance matrix не закрыта, агент не должен завершать работу
+на состояниях `analysis complete`, `PR opened`, `CI started`, `merged`,
+`deploy requested` или `manual step documented`.
+
+### Continuation checkpoint
+
+Если выполнение нельзя довести до `COMPLETE` в текущем execution window, перед
+финальным `BLOCKED` обязательно сохранить в repository-visible state или в
+авторитетном issue checkpoint, достаточный для продолжения без нового аудита:
+
+- исходный user-visible outcome / North Star;
+- точный current source/head SHA и deployed SHA, если применимо;
+- последний доказанный успешный слой;
+- точный failing layer и классификация failure;
+- run/job/evidence identifiers;
+- `next_action` — первое исполняемое действие после возобновления;
+- `blocked_by` — только реальный внешний блокер, либо `null`;
+- незакрытые acceptance dimensions;
+- safety constraints, которые нельзя ослаблять ради прохождения gate.
+
+Следующий агент начинает с этого `next_action` и свежей проверки указанного
+блокера. Повторный repository-wide audit допустим только если checkpoint
+отсутствует, противоречит свежим evidence или сам явно помечен stale.
+
+### Workflow authorship boundary
+
+GitHub Actions предназначен для проверки, сборки, promotion/deploy и
+операционных probes. Основной product fix должен существовать как обычный
+source/test diff **до** quality gate. Временный author/bootstrap workflow
+разрешён только как аварийный переходный механизм и обязан исчезнуть из
+финального product diff. Нельзя считать такой workflow самим исправлением.

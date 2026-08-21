@@ -1,0 +1,156 @@
+{
+  "schema_version": "2026-08-21.project-ai-state.v3",
+  "project": "goringich/otlichniy-ulov",
+  "classification": "external_commissioned_project",
+  "as_of": "2026-08-21T02:24:00+03:00",
+  "state_authority": {
+    "priority_order": [
+      "fresh production evidence",
+      "docs/state/current.json",
+      "docs/state/problem-registry.json",
+      "current code/tests/contracts",
+      "issues and pull requests",
+      "historical changelog"
+    ],
+    "authoritative_issue": 4,
+    "metric_scope_must_be_named": true,
+    "local_db_is_not_production_evidence": true
+  },
+  "source_commit": "d3b37ac86954459fce19db1fa3e0f527f4cf0476",
+  "production_runtime_commit": "b30444c378f9d8df67996ac917fb67eab5f08b60",
+  "source_runtime_relation": "source_contains_ops_and_ai_state_commits_ahead_of_deployed_product_runtime",
+  "north_star": "Every real order-like message from configured working chats is accounted for exactly once, safely recognized against authoritative catalog truth, preserved with raw source, and reaches the owner automatically.",
+  "runtime": {
+    "production_deploy": "healthy_on_b30444c",
+    "runtime_postcheck": "pass",
+    "telegram_delivery": "pass",
+    "missing_order_recovery": "pass_zero_new_imports_zero_new_identity_conflicts",
+    "dedicated_production_runner": "healthy_and_executing_read_only_p0_probes",
+    "local_admin_default_data_source": "local_mysql_volume_not_production"
+  },
+  "last_delivered_report": {
+    "evidence_class": "production",
+    "orders": 37,
+    "attention": 21,
+    "pages": 2,
+    "delivery": "sent",
+    "note": "This is the last explicitly captured Telegram send result after the certified product deployment; later intake continued to grow."
+  },
+  "latest_live_diagnostic": {
+    "evidence_class": "production_read_only",
+    "workflow_run": 32426285220,
+    "runtime_sha": "b30444c378f9d8df67996ac917fb67eab5f08b60",
+    "scope": "latest populated catalog per configured/localized chat used by the diagnostic; do not compare numerically with older exact Telegram report scopes without naming the scope",
+    "orders": 41,
+    "attention_orders": 24,
+    "problem_lines": 35,
+    "problem_line_statuses": {
+      "unknown_item": 29,
+      "stopped": 6
+    },
+    "reason_codes": {
+      "unit_conflict": 18,
+      "item_stopped": 6,
+      "no_candidates": 5,
+      "catalog_conflict": 5,
+      "ambiguous_margin": 1
+    },
+    "catalogs": {
+      "43": {"orders": 2, "attention": 2, "catalog_items": 2, "active_items": 0},
+      "28": {"orders": 38, "attention": 21, "catalog_items": 39, "active_items": 34},
+      "19": {"orders": 1, "attention": 1, "catalog_items": 10, "active_items": 10}
+    }
+  },
+  "historical_backlog": {
+    "evidence_class": "production_read_only",
+    "scope": "all non-archived/non-canceled historical problem orders; intentionally separate from current live attention",
+    "last_exact_census": {
+      "problem_orders": 526,
+      "problem_pages_at_20": 27,
+      "problem_lines": 1044,
+      "line_statuses": {
+        "unknown_item": 997,
+        "bad_qty": 41,
+        "stopped": 6
+      }
+    },
+    "warning": "A local admin UI can show 28 pages because its local persistent MySQL snapshot is independent from production. Never use the local page count as production parser KPI without checking the data source."
+  },
+  "reconciliation_accounting": {
+    "workflow_run": 32426998940,
+    "runtime_sha": "b30444c378f9d8df67996ac917fb67eab5f08b60",
+    "reconciliation_duplicate_messages": 80,
+    "reconstructed_duplicate_groups": 82,
+    "duplicate_shape": {
+      "authoritative_plus_legacy_fallback": 82,
+      "actual_duplicate_source_event_key_groups": 0,
+      "fallback_only_duplicate_groups": 0,
+      "same_catalog": 27,
+      "cross_catalog": 55,
+      "exact_line_match": 26,
+      "line_mismatch": 56,
+      "exact_protected_facts": 78,
+      "protected_mismatch": 4
+    },
+    "recoverable_missing_orders": 61,
+    "recoverable_shape": {
+      "historical": 61,
+      "catalog_15": 60,
+      "catalog_44": 1,
+      "real_collector_planned_imports": 0,
+      "excluded_by_created_at_recovery_window": 61
+    },
+    "interpretation": "These counters are historical accounting/reconciliation debt, not evidence that 61 current orders are missing or that 80 authoritative provider identities are duplicated."
+  },
+  "active_work": [
+    {
+      "id": "OU-P009-LOCAL-VS-PRODUCTION-VISIBILITY",
+      "priority": "P0-operability",
+      "state": "implementing",
+      "goal": "Make local status explicitly identify local DB/source/runtime and separate current live attention from historical backlog."
+    },
+    {
+      "id": "OU-P010-LEGACY-RECONCILIATION-IDENTITY-DEBT",
+      "priority": "P0-accounting",
+      "state": "root_cause_proven_cleanup_subset_pending",
+      "goal": "Archive only provably redundant legacy fallback copies after backup/hash-bound proof; never remove the authoritative source_event_key order."
+    },
+    {
+      "id": "OU-P004-CATALOG-TRUTH-GAPS",
+      "priority": "P0-recognition",
+      "state": "active",
+      "goal": "Fix source-backed no_candidates/catalog gaps without fuzzy guessing."
+    },
+    {
+      "id": "OU-P005-CATALOG-CONFLICT",
+      "priority": "P0-recognition",
+      "state": "active",
+      "goal": "Resolve only evidence-backed product class/form conflicts while preserving item_stopped semantics."
+    },
+    {
+      "id": "OU-P006-FRESH-AUTOMATIC-E2E",
+      "priority": "P0-acceptance",
+      "state": "active",
+      "goal": "Prove a fresh real collection through automatic Telegram delivery without one-shot intervention."
+    }
+  ],
+  "expected_attention": {
+    "item_stopped": "Correct fail-closed business state while the authoritative catalog marks an item unavailable; do not erase it just to make the counter green."
+  },
+  "local_observability": {
+    "command": "bash scripts/local_project_status.sh",
+    "purpose": "Show local git SHA, tracked production runtime, container state, local DB problem orders/lines/pages, identity debt, and newest local order timestamp in one place.",
+    "rule": "If the local UI and production evidence disagree, first identify which DB/runtime each surface is reading."
+  },
+  "freshness": {
+    "rule": "Fresh production evidence supersedes this projection. Refresh current.json and affected problem records whenever production observations move.",
+    "historical_docs_may_override_this": false,
+    "unknown_is_zero": false
+  },
+  "privacy": {
+    "contains_raw_customer_text": false,
+    "contains_customer_identifiers": false,
+    "contains_secrets": false,
+    "safe_for_repository_ai_context": true
+  }
+}

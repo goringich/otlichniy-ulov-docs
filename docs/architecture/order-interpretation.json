@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "architecture_version": "order-interpretation-v1",
+  "purpose": "Machine-readable routing map for the complete order interpretation lifecycle. Dynamic production metrics live in docs/state and fresher production evidence, not here.",
+  "north_star": "Every real order-like provider message is accounted for exactly once, interpreted only against authoritative catalog truth, preserved with immutable source evidence, reconciled safely, and included exactly once in the intended report.",
+  "providers": {
+    "current_order_ingress": [
+      "telegram",
+      "max"
+    ],
+    "not_current_first_class_order_ingress": [
+      "email"
+    ],
+    "rule": "Any future provider must enter through immutable provider identity and the shared typed interpretation contract."
+  },
+  "pipeline": [
+    {
+      "id": "provider_ingress",
+      "owners": [
+        "backend/app/worker/",
+        "backend/app/main.py",
+        "provider adapter and poller modules"
+      ],
+      "output": "immutable provider event identity and payload evidence",
+      "invariants": [
+        "provider identity is the exactly-once anchor",
+        "transport deduplication is not semantic text similarity",
+        "raw provider evidence is preserved for audit and replay"
+      ]
+    },
+    {
+      "id": "catalog_binding",
+      "owners": [
+        "backend/app/repo/catalog_repo.py",
+        "catalog lifecycle and ingress routing code"
+      ],
+      "output": "authoritative catalog/window for the source message",
+      "invariants": [
+        "current source catalog is authoritative",
+        "cross-catalog stronger matches cannot override source binding",
+        "orders never manufacture catalog truth"
+      ]
+    },
+    {
+      "id": "typed_interpretation",
+      "entrypoint": "backend/app/order_processing.py::run_order_pipeline_with_db",
+      "owners": [
+        "backend/app/order_processing.py",
+        "backend/app/domain/order_domain.py",
+        "backend/app/domain/types.py",
+        "backend/app/parser/text_parser.py"
+      ],
+      "sub_stages": [
+        "normalization",
+        "intent_classification",
+        "metadata_extraction",
+        "product_segmentation",
+        "quantity_extraction"
+      ],
+      "invariants": [
+        "raw text remains immutable",
+        "missing evidence is not guessed",
+        "segmentation, product resolution and quantity semantics remain diagnostically distinguishable"
+      ]
+    },
+    {
+      "id": "catalog_resolution",
+      "owners": [
+        "backend/app/repo/catalog_repo.py",
+        "backend/app/domain/order_domain.py"
+      ],
+      "output": "CatalogMatchResult per candidate line",
+      "evidence": [
+        "candidate list",
+        "selected catalog item",
+        "score",
+        "margin",
+        "strategy",
+        "conflict flags",
+        "abstention reason",
+        "reason code",
+        "decision source"
+      ],
+      "invariants": [
+        "resolution is catalog-scoped",
+        "strong product or unit conflicts fail closed",
+        "no-candidate is catalog coverage evidence before it is a fuzzy-matching problem"
+      ]
+    },
+    {
+      "id": "ai_fallback",
+      "owners": [
+        "backend/app/ai/parser_fallback.py",
+        "backend/app/repo/catalog_repo.py"
+      ],
+      "mode": "constrained fallback/reranker",
+      "invariants": [
+        "AI does not create catalog truth",
+        "AI cannot silently override deterministic safety conflicts",
+        "automatic promotion remains evaluation and rollout gated",
+        "nearest embedding alone is not sufficient evidence for an absent SKU"
+      ]
+    },
+    {
+      "id": "unit_pack_semantics",
+      "owners": [
+        "backend/app/domain/order_domain.py",
+        "backend/app/parser/text_parser.py",
+        "catalog unit and pack fields"
+      ],
+      "invariants": [
+        "literal quantity evidence is retained",
+        "weight/discrete conversion requires authoritative pack semantics",
+        "wrong product selection must not cascade into a confident unit conversion"
+      ]
+    },
+    {
+      "id": "validation_and_status",
+      "owners": [
+        "backend/app/order_processing.py"
+      ],
+      "output": "ParsedOrderDecision with final status, unresolved reasons and required operator actions",
+      "invariants": [
+        "uncertainty remains explicit",
+        "stopped/unavailable business truth is not silently converted to parser success",
+        "review state is preferable to silent wrong output"
+      ]
+    },
+    {
+      "id": "diagnostic_persistence",
+      "owners": [
+        "backend/app/repo/parser_diagnostics_repo.py",
+        "backend/app/domain/interpretation_trace.py",
+        "backend/app/models.py"
+      ],
+      "records": [
+        "ParserRun",
+        "ParserLineDecision",
+        "ParserResolutionEvent",
+        "ParserOperatorExample"
+      ],
+      "invariants": [
+        "parser and catalog versions are attributable",
+        "stage confidence and safe details are preserved",
+        "line-level candidate evidence is immutable",
+        "stage traces do not duplicate customer text or PII"
+      ]
+    },
+    {
+      "id": "operator_resolution",
+      "owners": [
+        "admin resolution flows",
+        "ParserResolutionEvent",
+        "ParserOperatorExample"
+      ],
+      "invariants": [
+        "operator corrections are durable supervision",
+        "manual locks are not silently overwritten",
+        "learning signals remain subordinate to catalog truth"
+      ]
+    },
+    {
+      "id": "replay_reparse",
+      "owners": [
+        "ParserReparseJob",
+        "targeted reparse and replay tooling"
+      ],
+      "invariants": [
+        "dry-run precedes risky mutation",
+        "same-scope preservation metrics are compared",
+        "apply is blocked on source loss, matched quantity loss, unexplained SKU change, segmentation regression or raw-source violation"
+      ]
+    },
+    {
+      "id": "reconciliation_reporting",
+      "owners": [
+        "reconciliation services",
+        "collection/finalizer",
+        "Telegram reporting",
+        "Excel export"
+      ],
+      "invariants": [
+        "correctly parsed orders still must be reconciled exactly once",
+        "report selection is a separate failure layer from parsing",
+        "final delivery proves the full business path, not parser quality alone"
+      ]
+    }
+  ],
+  "diagnostic_models": {
+    "order_level": "ParserRun",
+    "line_level": "ParserLineDecision",
+    "stage_trace_version": "order-interpretation-v1",
+    "dynamic_health": "backend/app/parser_health_report.py"
+  },
+  "root_cause_routing": {
+    "missing_message": "provider_ingress",
+    "duplicate_order": "provider_ingress_or_reconciliation",
+    "wrong_product": "catalog_binding_or_catalog_resolution",
+    "right_product_wrong_quantity": "quantity_extraction_or_unit_pack_semantics",
+    "no_candidates": "catalog_coverage_or_catalog_binding",
+    "catalog_conflict": "catalog_resolution",
+    "stopped_item": "catalog_lifecycle",
+    "historical_unresolved": "provenance_then_preservation_gated_replay",
+    "correct_order_missing_from_report": "reconciliation_reporting"
+  },
+  "parallel_work_rules": [
+    "Do not create a second production parser beside typed-v3.",
+    "Keep active parser/catalog quality fixes in their existing modules.",
+    "Keep architecture provenance additive and backward-compatible.",
+    "Rebase before integration if parallel parser work touches the same file.",
+    "Never resolve conflicts by discarding newer P0 parser or catalog behavior."
+  ],
+  "authoritative_docs": [
+    "docs/39-order-interpretation-architecture.md",
+    "docs/05-parsing-rules.md",
+    "docs/26-catalog-source-of-truth.md",
+    "docs/32-parser-health-pipeline.md",
+    "docs/36-production-order-reconciliation.md"
+  ],
+  "dynamic_state_authority": [
+    "docs/state/current.json",
+    "docs/state/problem-registry.json",
+    "docs/state/system-map.json",
+    "fresher sanitized production evidence when it supersedes state files"
+  ]
+}

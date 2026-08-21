@@ -1,0 +1,130 @@
+{
+  "schema_version": "2026-08-21.project-problem-registry.v3",
+  "project": "goringich/otlichniy-ulov",
+  "as_of": "2026-08-21T02:24:00+03:00",
+  "rules": {
+    "evidence_required": true,
+    "current_live_and_historical_backlog_are_distinct": true,
+    "local_db_is_not_production_evidence": true,
+    "closed_requires_verification": true,
+    "expected_abstain_is_not_parser_failure": true,
+    "unsafe_mass_reparse_is_forbidden": true
+  },
+  "problems": [
+    {
+      "id": "OU-P001-UNIT-CONFLICT-IDENTITY",
+      "status": "mitigated_runtime_fix_deployed_historical_repair_pending",
+      "priority": "P0-recognition",
+      "root_cause": "Parser previously coupled exact product identity to quantity/unit resolvability.",
+      "fix": "Exact title/alias identity is retained as catalog_item_id + bad_qty/unit_conflict while unsafe unit conversion stays unresolved.",
+      "runtime": "b30444c378f9d8df67996ac917fb67eab5f08b60",
+      "latest_live_fact": "18 unit_conflict decisions remain in the latest read-only diagnostic; stored legacy rows require guarded targeted reparse before their representation changes.",
+      "safety_boundary": "Never invent package/discrete-to-weight conversion or promote non-exact candidates merely to reduce attention counts.",
+      "next_action": "Run targeted preservation-gated reparse only for the proven exact-identity subset; accept bad_qty review when quantity truth is absent."
+    },
+    {
+      "id": "OU-P002-EMPTY-CALENDAR-REPORT-SELECTION",
+      "status": "closed",
+      "priority": "P0-reporting",
+      "root_cause": "Report selection once preferred an empty newest calendar catalog over a recent real non-empty collection.",
+      "closure": "Report selection now falls back to the relevant non-empty collection and respects catalog temporal boundaries."
+    },
+    {
+      "id": "OU-P003-STOPPED-ITEMS",
+      "status": "expected_abstain",
+      "priority": "P0-observed-not-parser-bug",
+      "latest_live_fact": "6 item_stopped lines remain visible.",
+      "root_cause": "Authoritative catalog marks the requested item unavailable.",
+      "safety_boundary": "Do not hide or auto-convert stopped items to ok just to make the error counter smaller."
+    },
+    {
+      "id": "OU-P004-CATALOG-TRUTH-GAPS",
+      "status": "active",
+      "priority": "P0-recognition",
+      "latest_live_fact": "Latest diagnostic contains 5 no_candidates across current/live catalogs including #19 and #43.",
+      "proven_subcase": "Catalog #19 retained source contains product evidence that the persisted historical snapshot/extractor did not fully project.",
+      "root_cause": "Incomplete authoritative catalog projection/source-format coverage for at least the proven #19 cases; other current cases remain evidence-specific.",
+      "safety_boundary": "No broad fuzzy aliases, cross-catalog guessing, or invented SKU/pack truth.",
+      "next_action": "Reconcile only retained authoritative catalog source shapes with provenance, then targeted reparse affected orders."
+    },
+    {
+      "id": "OU-P005-CATALOG-CONFLICT",
+      "status": "active",
+      "priority": "P0-recognition",
+      "latest_live_fact": "Latest diagnostic contains 5 catalog_conflict decisions, concentrated in #28/#43.",
+      "root_cause": "Mixed product-class/form and inactive-item evidence can produce multiple plausible candidates; exact cause is case-specific.",
+      "safety_boundary": "Do not globally prefer active items: a true exact inactive SKU must remain item_stopped.",
+      "next_action": "Resolve only conflict clusters whose class/form evidence proves one candidate, with regressions for inactive exact SKU semantics."
+    },
+    {
+      "id": "OU-P006-FRESH-AUTOMATIC-E2E",
+      "status": "active",
+      "priority": "P0-acceptance",
+      "latest_live_fact": "Production deployment and Telegram send are proven, and new orders continue arriving, but final fresh scheduler-driven post-fix acceptance is not yet recorded.",
+      "root_cause": "Acceptance evidence incomplete rather than a single code defect.",
+      "next_action": "After current recognition/accounting cleanup, record a fresh real configured-chat -> reconciliation -> automatic Telegram report cycle."
+    },
+    {
+      "id": "OU-P007-GITHUB-CI-EXECUTION",
+      "status": "secondary",
+      "priority": "P1-verification-infrastructure",
+      "root_cause": "Hosted-runner/account execution reliability has been inconsistent; production trust boundary must not be weakened to compensate.",
+      "safety_boundary": "Never run untrusted PR code on the production runner just to obtain a green check."
+    },
+    {
+      "id": "OU-P008-PRODUCTION-RUNNER-AVAILABILITY",
+      "status": "closed_currently_healthy",
+      "priority": "P1-runtime-verification",
+      "closure": "Dedicated production runner executed deployment and subsequent read-only P0 diagnostics on 2026-08-21."
+    },
+    {
+      "id": "OU-P009-LOCAL-VS-PRODUCTION-VISIBILITY",
+      "status": "active_fix_in_progress",
+      "priority": "P0-operability",
+      "symptom": "Owner sees 28 local Problems pages and reasonably concludes that production work changed nothing.",
+      "root_cause": "Local admin defaults to local admin_service/local persistent MySQL while the Problems tab is an all-history errors_only query; the surface does not identify its data source or separate current live attention from historical debt.",
+      "evidence": [
+        "admin-web OrdersPage sets errors_only=true for Problems without a current/historical scope",
+        "docker-compose.dev uses the local stack and local parser/reconciliation environment",
+        "admin_service uses DB_HOST=mysql backed by local tg_orders_mysql_data"
+      ],
+      "next_action": "Ship one-command local status and make current/live versus historical metrics explicit in owner-facing surfaces.",
+      "closure_condition": "Owner can tell LOCAL vs PRODUCTION, runtime/source SHA, data freshness, current attention and historical backlog without reverse engineering Docker."
+    },
+    {
+      "id": "OU-P010-LEGACY-RECONCILIATION-IDENTITY-DEBT",
+      "status": "active_root_cause_proven",
+      "priority": "P0-accounting",
+      "root_cause": "82 reconstructed duplicate groups are authoritative source_event_key orders paired with legacy fallback-identity rows; they are not duplicate authoritative provider identities.",
+      "evidence": {
+        "workflow_run": 32426998940,
+        "reconciliation_duplicate_messages": 80,
+        "reconstructed_groups": 82,
+        "authoritative_plus_fallback": 82,
+        "same_catalog": 27,
+        "cross_catalog": 55,
+        "exact_line_match": 26,
+        "line_mismatch": 56,
+        "exact_protected_facts": 78,
+        "protected_mismatch": 4
+      },
+      "safety_boundary": "Never bulk-delete these pairs. Preserve the authoritative source_event_key order and all delivery/raw-source custody; archive a legacy fallback row only after exact equivalence and zero-custody-loss proof.",
+      "next_action": "Derive a hash-bound exact-safe archive subset, backup DB, apply only that subset, run global custody guard, and remeasure historical Problems pages."
+    },
+    {
+      "id": "OU-P011-HISTORICAL-RECOVERY-ACCOUNTING-MISMATCH",
+      "status": "active_metric_semantics",
+      "priority": "P0-accounting",
+      "root_cause": "Reconciliation marks 61 historical messages recoverable, but the real production collector excludes all 61 by its created_at recovery rough-window; therefore reconciliation and recovery use different recoverability semantics.",
+      "evidence": {
+        "workflow_run": 32426998940,
+        "reconciliation_recoverable": 61,
+        "catalog_15": 60,
+        "catalog_44": 1,
+        "collector_planned_imports": 0,
+        "excluded_by_recovery_window": 61
+      },
+      "next_action": "Make reconciliation classify collector-ineligible historical candidates as explained historical debt rather than actionable recoverable missing orders."
+    }
+  ]
+}

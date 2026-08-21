@@ -1,101 +1,151 @@
 ---
-title: AI agents knowledge base — how Claude / Copilot / Codex use this docs vault
-type: guide
+title: AI agents knowledge base — current-state and RAG contract
 status: current
-tags: [ai, claude, copilot, codex, prompts, obsidian, knowledge-base]
-updated: 2026-08-02
+tags: [ai, claude, copilot, codex, rag, context, knowledge-base]
+updated: 2026-08-18
 related:
+  - "[[../AI_CONTEXT.md]]"
+  - "[[state/README]]"
   - "[[_index]]"
   - "[[../AGENTS.md]]"
-  - "[[../CLAUDE.md]]"
-  - "[[../.github/copilot-instructions.md]]"
 ---
 
-# AI агенты и эта база знаний
+# AI-агенты и база знаний проекта
 
-> [!important] Контракт «один источник, две поверхности»
-> Папка `docs/` — единственный источник истины для AI-агентов в этом репозитории. Папка bind-mount'нута в Obsidian-vault (`/Отличный улов/docs/`) через [[obsidian-repo-mounts]]. Любой агент должен читать **отсюда**, а не из training data, не из Obsidian-копий, не из кэша.
+Папка `docs/` остаётся канонической базой контрактов и истории проекта, но текущий статус больше нельзя восстанавливать чтением всей базы подряд. Для этого существует компактный control plane в `docs/state/`.
+
+## Обязательный порядок чтения
+
+Для любой нетривиальной задачи:
+
+1. `AI_CONTEXT.md` — правила навигации, North Star и диагностический алгоритм.
+2. `docs/state/current.json` — текущий runtime/business snapshot и точный scope метрик.
+3. `docs/state/problem-registry.json` — активные/закрытые проблемы, причины, evidence, next verification и closure conditions.
+4. `docs/state/system-map.json` — causal routing по pipeline.
+5. `AGENTS.md` — workflow и completion gate.
+6. `docs/_index.md` — только после control plane, когда нужна широкая документация.
+7. `docs/changelog/*` — история и объяснение эволюции, а не источник текущего статуса.
+
+Этот порядок одинаков для Codex, Claude и Copilot.
 
 ## Поверхности
 
-| Агент | Точка входа в репозитории | Что должно быть прочитано первым |
+| Агент | Entry point | Первый current-state слой |
 |---|---|---|
-| **Claude Code** (CLI / IDE) | `CLAUDE.md` (root) | `_index.md`, `AGENTS.md`, `changelog/codex-project-memory.md` |
-| **GitHub Copilot Chat** | `.github/copilot-instructions.md` | `_index.md`, `AGENTS.md`, `changelog/codex-project-memory.md` |
-| **OpenAI Codex / агентные раннеры** | `AGENTS.md` (root) | те же три |
-| **Obsidian** (как читалка для человека) | `_index.md` | связанные `[[wikilinks]]` |
+| OpenAI Codex / agent runners | `AGENTS.md` → `AI_CONTEXT.md` | `docs/state/current.json` |
+| Claude Code | `CLAUDE.md` → `AI_CONTEXT.md` | `docs/state/current.json` |
+| GitHub Copilot | `.github/copilot-instructions.md` → `AI_CONTEXT.md` | `docs/state/current.json` |
+| Local RAG / embeddings | `scripts/build_ai_project_index.py` | priority/authority metadata puts `AI_CONTEXT.md` and `docs/state/*` first |
+| Obsidian | `docs/_index.md` for browsing | `docs/state/README.md` for current-status semantics |
 
-## Что обязан делать любой AI-агент
+## Что является источником истины
 
-1. **Читать `docs/_index.md` перед началом любой нетривиальной задачи** — это MOC всей базы.
-2. **Если задача про парсер / каталог / заказы / экспорт** — открыть [[26-catalog-source-of-truth]], [[26-export-contract]], [[28-stability-playbook]].
-3. **Если задача про auth / middleware / роли / экспорт** — открыть [[27-security-runbook]] и [[31-rate-limit-buckets]].
-4. **Любой контрактный документ — это барьер для регрессии**. Если код противоречит документу, либо документ устарел (PR в обе стороны), либо код некорректен.
-5. **Не выдумывать имена эндпоинтов / ключей настроек**: всегда сверять с фактом (`grep` в `admin_service/app/api/routers/`).
-6. **Перед финальным ответом проходить [[33-task-completion-gate]]**: локальные тесты не заменяют deploy и проверку фактического результата в живой системе. Без всех применимых доказательств статус только `BLOCKED`, а не «готово».
-7. **Перед широким чтением собирать минимальный continuation pack**: MOC,
-   `changelog/codex-project-memory`, последний релевантный audit (сейчас
-   [[37-autonomous-order-system-audit-2026-08-02]]) и только затем точечные
-   source/runtime-файлы. Исторический backlog нельзя выдавать за текущий live
-   state, а sanitized snapshot — за production query.
-8. **Ручное исправление считать обучающим сигналом только при наличии факта**:
-   явный выбор существующего SKU может расширить безопасный alias/memory, но не
-   позволяет агенту изобрести SKU, подделать `parser_operator_examples` или
-   открыть ML auto-gate без leakage-safe evaluation artifact.
+При конфликте данных приоритет такой:
 
-## Что AI-агенту делать **нельзя**
+1. fresh sanitized production evidence с явным runtime и scope;
+2. обновлённый `docs/state/current.json`;
+3. `docs/state/problem-registry.json`;
+4. текущий код, тесты и контрактные docs;
+5. актуальные GitHub issues/PR;
+6. historical changelog/audit/старые screenshots и counts.
 
-> [!danger] Антипаттерны (видели в реальных регрессиях)
-> - Доучивать каталог из заказов (см. [[26-catalog-source-of-truth#антипаттерны]]).
-> - Добавлять metadata-колонку в экспорт без wired в `_fill_strict_template_row` (см. [[28-stability-playbook#тестовый-минимум]]).
-> - Менять рейт-лимит middleware без обновления `test_export_rate_limit.py` (см. [[31-rate-limit-buckets#правила]]).
-> - Класть sysadmin-тогглы на SettingsPage (см. `AGENTS.md → Placement rules`).
-> - «Чинить» падающий тест переименованием expectations или skip-маркером.
+Старый `49/32`, старый unresolved-count или давний audit не должны возвращаться в ответ, если свежий current-state определяет другой client-facing scope.
 
-## Как агенту цитировать документы
+## Причинная дисциплина
 
-Внутри ответов и комментариев в коде — относительные пути от корня репозитория:
+Видимая проблема с заказом не равна parser bug.
 
-```
-docs/26-export-contract.md#жесткий-формат-таблицы
-docs/28-stability-playbook.md#тестовый-минимум
-```
+Используй `docs/state/system-map.json` и двигайся по цепочке:
 
-В Obsidian — wikilinks:
+`provider ingress -> raw identity -> catalog resolution -> parser -> persistence -> reconciliation -> report selection -> delivery/export`
 
-```
-[[26-export-contract#жёсткий-формат-таблицы]]
-```
+Для каждого активного problem record должны быть:
 
-## Связь с Obsidian (operator-side)
+- наблюдаемый symptom;
+- product impact;
+- affected path;
+- ближайшая доказанная причина или `unknown_*`;
+- root cause или `unknown`;
+- evidence;
+- next verification;
+- closure condition.
 
-Vault: `/home/goringich/Desktop/Obsidian/Отличный улов/`. Bind-mount держится через [[obsidian-repo-mounts]]. Конфигурация (manifest) — отдельный файл (см. `~/obsidian-repo-mounts/examples/`). Чтобы убедиться:
+Если root cause не доказан, агент не имеет права превращать предположение в факт.
+
+## Active vs expected abstain
+
+Не вся строка attention — ошибка.
+
+`expected_abstain` используется, когда система правильно отказывается угадывать: например authoritative catalog помечает товар stopped. Такие случаи должны оставаться видимыми владельцу, но не должны искусственно увеличивать список parser bugs.
+
+## Scope метрик
+
+Любая метрика качества заказов обязана называться вместе со scope. Нельзя смешивать:
+
+- текущий Telegram-report window;
+- historical backlog;
+- all DB rows;
+- parser-health corpus;
+- dry-run/replay sample.
+
+Сравнивать можно только like-for-like scope.
+
+## RAG/index contract
+
+`scripts/build_ai_project_index.py` создаёт tracked `docs/generated/ai-project-index.json` как **metadata-only retrieval manifest**.
+
+Index v2 содержит:
+
+- `AI_CONTEXT.md` в root sources;
+- `priority` для source/chunk;
+- `authority` (`current_projection`, `causal_registry`, `routing_map`, `historical_context`, etc.);
+- `source_manifest_hash` и `generated_for_manifest` для воспроизводимого поколения;
+- source SHA, chunk SHA и точные `path/start_line/end_line`;
+- сортировку authoritative/current chunks раньше history;
+- **никаких `text`/`text_preview` в tracked default output**.
+
+Это намеренная privacy/security граница: tracked generated-файл не должен дублировать содержимое исходников и повторно протаскивать secret-shaped/personal строки через другой файл.
+
+Для локального embedding job полный текст можно получить явно:
 
 ```sh
-mountpoint /home/goringich/Desktop/Obsidian/Отличный улов/docs
-# expected: is a mountpoint
+python3 scripts/build_ai_project_index.py --include-text --output /tmp/otlichniy-ulov-ai-embedding-input.json
 ```
 
-Если bind-mount не активен — Obsidian увидит пустую папку или старый снимок. Перезагрузи mount через `obsidian-repo-mounts` (или соответствующий `systemd` unit, см. roadmap проекта `obsidian-repo-mounts`).
+`--include-text` запрещён для tracked default output. Такой временный файл не коммитится и удаляется/обрабатывается локальным RAG pipeline по его policy.
 
-## Свежесть документов
+Retrieval consumer сначала учитывает `priority`/`authority`/tags, затем загружает актуальный исходник по `path/start_line/end_line`. Перед изменением кода источник всегда перечитывается.
 
-- Колонка `updated:` в frontmatter ставится вручную при правке.
-- Колонка `status:` — `current / historical / target / decision / archive`. AI-агент не доверяет `historical / archive` как описанию текущего поведения.
-- При расхождении документа с кодом — приоритет: фактическое поведение в `git log` за последние 30 дней (там видны реальные fixes).
+Generated index никогда не является бизнес source of truth.
 
-## Минимальный prompt для нового агента
+## Автоматическая проверка control plane
 
-```
-You are working in the otlichniy-ulov repo. Before any non-trivial task:
-1. Read docs/_index.md.
-2. If task touches parser/catalog/orders/export: also read
-   docs/26-catalog-source-of-truth.md, docs/26-export-contract.md,
-   docs/28-stability-playbook.md.
-3. If task touches auth/middleware/roles/security: also read
-   docs/27-security-runbook.md and docs/31-rate-limit-buckets.md.
-4. Follow AGENTS.md "Mandatory workflow" and "Export contract checklist".
-5. Never invent endpoint names or settings keys — grep first.
-6. Test before claiming done — at minimum the targeted suite from
-   docs/28-stability-playbook.md#тестовый-минимум.
-```
+`scripts/check_ai_state.py` валидирует:
+
+- согласованность project id;
+- SHA-формат source/runtime commits;
+- арифметику current KPI;
+- ссылки current state на существующие problem IDs и корректные statuses;
+- обязательные causal/evidence/closure поля;
+- system-map graph и symptom routes;
+- базовые privacy-инварианты.
+
+Эту проверку нужно запускать вместе с AI-agent contract gate.
+
+## Task-specific docs
+
+После causal routing открывай только относящиеся к слою документы:
+
+- parser/catalog/orders → `05-parsing-rules.md`, `26-catalog-source-of-truth.md`, `28-stability-playbook.md`, `32-parser-health-pipeline.md`;
+- reconciliation/exactly-once → `36-production-order-reconciliation.md`;
+- reporting/collection → `34-collection-automation.md`;
+- export → `07-excel-export.md`, `26-export-contract.md`;
+- auth/security/deploy → `27-security-runbook.md`, `38-production-hardening-contract.md`.
+
+## Privacy
+
+Нельзя помещать в `docs/state/*` или tracked generated AI metadata raw customer text, names, phones, provider payloads, credentials, secrets или DB dumps.
+
+## Главный анти-паттерн
+
+Не начинать задачу с «прочитать весь репозиторий / весь decisions-log / всю историю». Сначала current state и causal registry должны сузить задачу до конкретного pipeline layer. История читается только когда она объясняет уже локализованную проблему.

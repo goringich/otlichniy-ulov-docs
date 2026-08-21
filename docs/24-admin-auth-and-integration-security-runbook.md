@@ -176,7 +176,7 @@ curl -X POST \
 - ссылка логина имеет вид `/auth-callback#one_time_token=...`
 - после первого успешного `token-login` повторное использование той же ссылки даёт `401`
 - `POST /users/{user_id}/invite-link` тоже выдаёт single-use ссылку, которая не работает повторно
-- браузер после login получает `Set-Cookie: admin_access_token=...; HttpOnly`
+- браузер после login получает `Set-Cookie: REDACTED_SECRET_VALUE; HttpOnly`
 - `POST /auth/login` и `POST /auth/token-login` не отдают `access_token` в JSON
 - в `localStorage` больше нет `admin_token`
 

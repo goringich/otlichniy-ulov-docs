@@ -1,0 +1,102 @@
+{
+  "schema_version": "2026-08-17.delivery-increment.v1",
+  "project": {
+    "id": "otlichniy-ulov",
+    "classification": "external_commissioned_project",
+    "repository": "goringich/otlichniy-ulov",
+    "projection_policy": "project_authored_sanitized_manifest_only",
+    "current_state": "docs/state/current.json",
+    "problem_registry": "docs/state/problem-registry.json"
+  },
+  "rules": {
+    "technical_complete_is_not_showcase_ready": true,
+    "source_is_not_runtime_evidence": true,
+    "unknown_is_not_zero": true,
+    "no_pii": true,
+    "no_central_mutation_authority": true
+  },
+  "increments": [
+    {
+      "id": "intake-loss-control",
+      "title": "Контроль потерь заказов",
+      "audience": "Администратор раздачи",
+      "user_outcome": "Без терминала увидеть, какие order-like сообщения учтены, какие требуют внимания и почему.",
+      "entrypoint": "Admin Web → Контроль потерь",
+      "data_policy": "sanitized",
+      "stages": {
+        "requirements": "satisfied",
+        "architecture": "satisfied",
+        "implementation": "satisfied",
+        "verification": "satisfied",
+        "release": "satisfied",
+        "showcase": "in_progress",
+        "feedback": "pending"
+      },
+      "evidence": [
+        {
+          "kind": "pull_request",
+          "ref": "#60",
+          "status": "verified"
+        },
+        {
+          "kind": "current_state",
+          "ref": "docs/state/current.json",
+          "status": "authoritative_projection"
+        }
+      ],
+      "known_limitations": [
+        "Текущий visual/demo capture ещё не закрывает showcase gate."
+      ],
+      "quality_claim": "scoped_evidence_only"
+    },
+    {
+      "id": "orders-catalog-export-core",
+      "title": "Каталог → распознавание → контроль → Telegram/Excel",
+      "audience": "Администратор раздачи",
+      "user_outcome": "Провести заказ от authoritative каталога и входящего сообщения до проверяемого отчёта/экспорта без скрытой подмены неоднозначностей.",
+      "entrypoint": "Admin Web → Каталоги / Заказы / Экспорт; Telegram owner report",
+      "data_policy": "synthetic_for_demo_production_for_acceptance",
+      "stages": {
+        "requirements": "satisfied",
+        "architecture": "satisfied",
+        "implementation": "satisfied",
+        "verification": "in_progress",
+        "release": "partial",
+        "showcase": "blocked",
+        "feedback": "pending"
+      },
+      "evidence": [
+        {
+          "kind": "current_state",
+          "ref": "docs/state/current.json",
+          "status": "authoritative_projection"
+        },
+        {
+          "kind": "problem_registry",
+          "ref": "docs/state/problem-registry.json#OU-P001-RECOGNITION-ATTENTION",
+          "status": "active"
+        },
+        {
+          "kind": "production",
+          "ref": "issue:#4 P0 tangible checkpoint 2026-08-17",
+          "status": "verified",
+          "facts": {
+            "orders_listed": 49,
+            "orders_attention": 32,
+            "telegram_pages": 3
+          }
+        },
+        {
+          "kind": "source",
+          "ref": "master@0d41e432a444950eb700008cc63ed1bbe278209f",
+          "status": "merged_not_equated_with_production"
+        }
+      ],
+      "blockers": [
+        "OU-P001-RECOGNITION-ATTENTION: latest real sample still has 32/49 attention rows whose dominant current root causes require fresh parser-health/reconciliation classification.",
+        "Current master includes the permanent empty-calendar report fallback, but this manifest does not claim that source change is deployed until certified production evidence exists."
+      ],
+      "quality_claim": "not_showcase_ready"
+    }
+  ]
+}

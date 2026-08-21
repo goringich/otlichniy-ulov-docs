@@ -80,7 +80,7 @@ curl http://localhost:8000/health
 curl http://localhost:8010/health
 
 # 2. Проверить новые эндпоинты
-curl http://localhost:8010/settings -H "Authorization: Bearer YOUR_TOKEN"
+curl http://localhost:8010/settings -H "Authorization: Bearer [REDACTED_AUTH_HEADER]"
 
 # 3. Открыть админку
 # http://localhost:4173
